@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ComandaSmart Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', system-ui, sans-serif; }
+    .font-receipt { font-family: 'JetBrains Mono', monospace; }
+    .receipt-paper {
+      background: #ffffff;
+      color: #111827;
+      border: 1px dashed #9ca3af;
+      position: relative;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    .receipt-paper::after {
+      content: "";
+      display: block;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 8px;
+      background:
+        linear-gradient(-45deg, transparent 50%, #ffffff 50%),
+        linear-gradient(45deg, transparent 50%, #ffffff 50%);
+      background-size: 12px 12px;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+    .status-dot-pulse {
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- TELA DE LOGIN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40">
+    <div class="w-full max-w-sm bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-2xl mb-3">🧾</div>
+        <h1 id="login-store-name" class="text-2xl font-extrabold tracking-tight text-white">ComandaSmart Pro</h1>
+        <p class="text-xs text-slate-400 mt-1">Acesso restrito à equipe</p>
+        <div id="login-tenant-badge" class="hidden mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 text-[11px] font-medium"></div>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Usuário</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="Digite seu usuário"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">PIN / Senha</label>
+          <input id="login-pin" type="password" required autocomplete="current-password" placeholder="••••"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+          Entrar no Sistema
+        </button>
+      </form>
+
+      <div class="mt-5 flex items-center justify-center gap-2 text-[11px] text-slate-300 text-center">
+        <span id="login-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 status-dot-pulse shrink-0"></span>
+        <span id="firebase-status-login">FIREBASE: VERIFICANDO...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICATIVO PRINCIPAL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="header-store-name" class="font-extrabold text-base sm:text-lg truncate">ComandaSmart Pro</h1>
+            <span id="fb-badge" class="inline-flex items-center gap-1.5 text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 font-bold">
+              <span id="header-status-dot" class="w-2 h-2 rounded-full bg-amber-400 status-dot-pulse"></span>
+              <span id="header-status-text">LOCAL</span>
+            </span>
+          </div>
+          <p id="header-user-info" class="text-xs text-slate-400 truncate">--</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-sync-now" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-300 transition">
+            Sync
+          </button>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
+            Sair
+          </button>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto px-4 pb-3 grid grid-cols-3 gap-2">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400">Abertas</p>
+          <p id="kpi-open" class="text-lg font-extrabold text-amber-400">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400">Fechadas Hoje</p>
+          <p id="kpi-closed" class="text-lg font-extrabold text-emerald-400">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400">Faturamento</p>
+          <p id="kpi-revenue" class="text-base sm:text-lg font-extrabold text-white truncate">R$ 0,00</p>
+        </div>
+      </div>
+
+      <nav class="max-w-5xl mx-auto px-4 pb-2 flex gap-1.5 overflow-x-auto">
+        <button data-tab="new" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">➕ Nova</button>
+        <button data-tab="tables" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5">
+          🪑 Mesas <span id="pix-alert-badge" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-rose-500 text-white font-extrabold">0</span>
+        </button>
+        <button data-tab="ranking" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">🏆 Ranking</button>
+        <button data-tab="loyalty" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">🎁 Fidelidade</button>
+        <button data-tab="admin" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">⚙️ Admin</button>
+      </nav>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-16">
+      <!-- ABA 1: NOVA COMANDA -->
+      <section id="view-new" class="tab-view grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold">Dados da Comanda</h2>
+              <p class="text-xs text-slate-400">Mesa e cliente são obrigatórios</p>
+            </div>
+            <button id="btn-voice-new" type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
+              🎤 Falar Pedido
+            </button>
+          </div>
+          <p id="voice-status-new" class="hidden text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"></p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Mesa / Comanda *</label>
+              <input id="new-table-input" type="text" placeholder="Ex: 01, 02, Balcão"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <p id="table-conflict-msg" class="hidden text-[11px] text-rose-400 mt-1 font-medium"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Cliente *</label>
+              <input id="new-customer-input" type="text" placeholder="Nome do cliente"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <p class="text-xs font-semibold text-slate-300 mb-2">Cardápio Rápido</p>
+            <div id="quick-menu-new" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800">
+            <p class="text-xs font-semibold text-slate-300 mb-2">Item Manual (se a voz não entender)</p>
+            <div class="grid grid-cols-12 gap-2">
+              <input id="manual-name-new" type="text" placeholder="Descrição do item"
+                class="col-span-6 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+              <input id="manual-qty-new" type="number" min="1" value="1" placeholder="Qtd"
+                class="col-span-2 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-center" />
+              <input id="manual-price-new" type="number" step="0.01" min="0" placeholder="R$"
+                class="col-span-2 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+              <button id="btn-add-manual-new" type="button"
+                class="col-span-2 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+                + Add
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <div class="receipt-paper rounded-t-xl p-5 pb-7 font-receipt text-xs">
+            <div class="text-center border-b border-dashed border-gray-400 pb-3 mb-3">
+              <p id="receipt-store-new" class="font-bold text-sm uppercase tracking-wider">COMANDASMART PRO</p>
+              <p class="text-[10px] text-gray-600 mt-0.5">PRÉVIA DA COMANDA • CUPOM NÃO FISCAL</p>
+            </div>
+            <div class="space-y-0.5 text-[11px] border-b border-dashed border-gray-400 pb-2.5 mb-3">
+              <p><strong>MESA:</strong> <span id="prev-table">--</span></p>
+              <p><strong>CLIENTE:</strong> <span id="prev-customer">--</span></p>
+              <p><strong>DATA:</strong> <span id="prev-date">--</span></p>
+              <p><strong>OP:</strong> <span id="prev-op">--</span></p>
+            </div>
+
+            <div id="draft-items-list" class="space-y-2 min-h-[110px]">
+              <p class="text-center text-gray-400 py-6">Nenhum item lançado ainda.</p>
+            </div>
+
+            <div class="border-t border-dashed border-gray-400 pt-3 mt-4 flex items-center justify-between text-sm font-bold">
+              <span>ITENS: <span id="prev-count">0</span></span>
+              <span>TOTAL: <span id="prev-total">R$ 0,00</span></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-2">
+            <button id="btn-clear-draft" type="button" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Limpar</button>
+            <button id="btn-open-order" type="button" class="col-span-2 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20">
+              Abrir Comanda
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 2: MESAS -->
+      <section id="view-tables" class="tab-view hidden space-y-4">
+        <div id="manager-pix-alert" class="hidden bg-rose-500/15 border border-rose-500/40 rounded-2xl p-4"></div>
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold">Mesas em Acompanhamento</h2>
+          <button id="btn-go-new" class="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">+ Nova Comanda</button>
+        </div>
+        <div id="open-orders-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ABA 3: RANKING -->
+      <section id="view-ranking" class="tab-view hidden space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
+          <h2 class="text-lg font-bold">Ranking de Colaboradores</h2>
+          <p class="text-xs text-slate-400 mb-4">Gamificação por faturamento: Ouro, Prata, Bronze e posição numérica</p>
+          <div id="ranking-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ABA 4: FIDELIDADE -->
+      <section id="view-loyalty" class="tab-view hidden space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
+          <h2 class="text-lg font-bold">Fidelidade de Clientes</h2>
+          <p id="loyalty-rules-summary" class="text-xs text-emerald-400 mb-4"></p>
+          <div id="loyalty-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ABA 5: ADMIN -->
+      <section id="view-admin" class="tab-view hidden space-y-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-base font-bold">Estabelecimento, PIX & Nuvem Firestore</h2>
+            <div class="flex items-center gap-2">
+              <span id="admin-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 status-dot-pulse"></span>
+              <span id="admin-cloud-status" class="text-[11px] font-bold text-amber-300">Verificando...</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400">Nome da Loja</label>
+              <input id="admin-store-name" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">ID da Loja (tenantId)</label>
+              <input id="admin-tenant-id" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Chave PIX</label>
+              <input id="admin-pix-key" type="text" placeholder="CPF, CNPJ, Email ou Celular" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Recebedor PIX</label>
+              <input id="admin-pix-receiver" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Cidade</label>
+              <input id="admin-pix-city" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+          </div>
+          <button id="btn-save-store" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Salvar Loja & PIX na Nuvem</button>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+          <h2 class="text-base font-bold">Regras de Fidelidade (Mensal & Anual)</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400">Visitas / Mês</label>
+              <input id="admin-loyalty-month-visits" type="number" min="1" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Brinde Mensal</label>
+              <input id="admin-loyalty-month-reward" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Visitas / Ano</label>
+              <input id="admin-loyalty-year-visits" type="number" min="1" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Brinde Anual</label>
+              <input id="admin-loyalty-year-reward" type="text" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            </div>
+          </div>
+          <button id="btn-save-loyalty" class="px-4 py-2.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs">Salvar Critérios de Fidelidade</button>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+          <h2 class="text-base font-bold">Equipe & Acessos Individualizados</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <input id="user-name-input" type="text" placeholder="Nome" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            <input id="user-login-input" type="text" placeholder="Usuário" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            <input id="user-pin-input" type="text" placeholder="PIN" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            <select id="user-role-input" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs">
+              <option value="STAFF">Garçom</option>
+              <option value="MANAGER">Gerente</option>
+            </select>
+            <button id="btn-add-user" class="col-span-2 sm:col-span-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">+ Cadastrar</button>
+          </div>
+          <div id="admin-users-list" class="space-y-2 pt-2"></div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+          <h2 class="text-base font-bold">Cardápio (Adicionar / Editar / Excluir)</h2>
+          <div class="grid grid-cols-12 gap-2">
+            <input id="prod-name-input" type="text" placeholder="Nome do produto" class="col-span-7 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            <input id="prod-price-input" type="number" step="0.01" placeholder="R$" class="col-span-3 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+            <button id="btn-add-product" class="col-span-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Salvar</button>
+          </div>
+          <div id="admin-products-list" class="space-y-2 pt-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL DE ACOMPANHAMENTO DA MESA -->
+  <div id="order-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-4 sm:p-5 space-y-4 my-auto max-h-[95vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="modal-order-title" class="text-lg font-extrabold">Mesa --</h3>
+          <p id="modal-order-meta" class="text-xs text-slate-400">Operador: --</p>
+        </div>
+        <button id="btn-close-modal" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Fechar</button>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <p id="voice-status-modal" class="text-[11px] text-slate-400 truncate">Adicione por voz, botão rápido ou manual</p>
+          <button id="btn-voice-modal" type="button" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">🎤 Voz na Mesa</button>
+        </div>
+        <div id="quick-menu-modal" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+        <div class="grid grid-cols-12 gap-1.5">
+          <input id="manual-name-modal" type="text" placeholder="Item manual" class="col-span-6 px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+          <input id="manual-qty-modal" type="number" min="1" value="1" class="col-span-2 px-1.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-center" />
+          <input id="manual-price-modal" type="number" step="0.01" placeholder="R$" class="col-span-2 px-1.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+          <button id="btn-add-manual-modal" type="button" class="col-span-2 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs">+ Add</button>
+        </div>
+      </div>
+
+      <div class="receipt-paper rounded-t-xl p-4 pb-6 font-receipt text-xs">
+        <div class="text-center border-b border-dashed border-gray-400 pb-2 mb-2">
+          <p id="receipt-store-modal" class="font-bold text-sm uppercase">COMANDASMART PRO</p>
+          <p class="text-[10px] text-gray-600">CONFERÊNCIA DE CONTA • CUPOM NÃO FISCAL</p>
+        </div>
+        <div id="modal-items-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        <div class="border-t border-dashed border-gray-400 pt-2.5 mt-3 flex items-center justify-between font-bold text-sm">
+          <span>TOTAL DA CONTA</span>
+          <span id="modal-total">R$ 0,00</span>
+        </div>
+      </div>
+
+      <div id="modal-pix-section" class="hidden bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4 space-y-3 text-center">
+        <p class="text-xs font-bold text-sky-300">PIX do Gerente — Mostre ao cliente para conferir e pagar</p>
+        <img id="modal-pix-qr" src="" alt="QR Code PIX" class="w-40 h-40 mx-auto rounded-xl bg-white p-2"
+          onerror="this.src='https://placehold.co/180x180/ffffff/111827?text=QR+PIX'" />
+        <p id="modal-pix-amount" class="text-lg font-extrabold text-white">R$ 0,00</p>
+        <div class="flex gap-2">
+          <input id="modal-pix-code" readonly class="flex-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-[10px] font-receipt text-slate-300" />
+          <button id="btn-copy-pix" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Copiar</button>
+        </div>
+        <button id="btn-send-pix-approval" type="button" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm">
+          Enviar p/ Confirmação PIX do Gerente
+        </button>
+      </div>
+
+      <div id="modal-actions-row" class="grid grid-cols-3 gap-2 pt-2">
+        <button id="btn-pay-pix" class="py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs">Fechar PIX</button>
+        <button id="btn-pay-cash" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Dinheiro</button>
+        <button id="btn-pay-card" class="py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">Cartão</button>
+      </div>
+      <div id="modal-manager-confirm-pix" class="hidden pt-1">
+        <button id="btn-confirm-pix-received" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm">
+          Confirmar Recebimento PIX & Liberar Mesa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyBBKCvIZb_ZiCZrFeqD9_nKlhuzLrUFmiY',
+      authDomain: 'comandasmart-7fe44.firebaseapp.com',
+      databaseURL: 'https://comandasmart-7fe44-default-rtdb.firebaseio.com',
+      projectId: 'comandasmart-7fe44',
+      storageBucket: 'comandasmart-7fe44.firebasestorage.app',
+      messagingSenderId: '222854840805',
+      appId: '1:222854840805:web:dab9533fe136370820ef0c',
+      measurementId: 'G-Q3CT7QXNXC'
+    };
+
+    const STORAGE_KEY = 'comandasmart_pro_state_v28';
+    const URL_TENANT_PARAM = (new URLSearchParams(window.location.search).get('loja') || '')
+      .trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    const ACTIVE_STORAGE_KEY = URL_TENANT_PARAM ? `${STORAGE_KEY}_${URL_TENANT_PARAM}` : STORAGE_KEY;
+
+    const DEFAULT_STATE = {
+      storeConfig: {
+        name: 'ComandaSmart Pro',
+        tenantId: URL_TENANT_PARAM || 'comandasmart-7fe44',
+        pixKey: '00000000000',
+        pixReceiver: 'ComandaSmart',
+        pixCity: 'RECIFE'
+      },
+      loyaltyConfig: {
+        monthlyVisits: 4,
+        monthlyReward: '1 Espetinho Grátis',
+        yearlyVisits: 12,
+        yearlyReward: 'Balde Cortesia'
+      },
+      users: [
+        { id: 'u1', name: 'Gerente Principal', username: 'gerente', pin: '1234', role: 'MANAGER' },
+        { id: 'u2', name: 'Vanessa Cristina', username: 'garcom', pin: '0000', role: 'STAFF' }
+      ],
+      products: [
+        { id: 'p1', name: 'Cerveja Amstel 600ml', price: 16.00 },
+        { id: 'p2', name: 'Cerveja Heineken 600ml', price: 19.00 },
+        { id: 'p3', name: 'Refrigerante Lata', price: 7.00 },
+        { id: 'p4', name: 'Espetinho Carne', price: 14.00 },
+        { id: 'p5', name: 'Espetinho Frango', price: 13.00 },
+        { id: 'p6', name: 'Água Mineral 500ml', price: 5.00 }
+      ],
+      openOrders: [],
+      closedOrders: []
+    };
+
+    let state = loadLocalState();
+    let currentUser = null;
+    let activeTab = 'new';
+    let draftItems = [];
+    let activeOrderId = null;
+    let editingProductId = null;
+    let db = null;
+    let cloudConnected = false;
+    let unsubscribeTenant = null;
+    let applyingRemote = false;
+
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(ACTIVE_STORAGE_KEY);
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        const base = cloneDefault();
+        return {
+          ...base,
+          ...parsed,
+          storeConfig: { ...base.storeConfig, ...(parsed.storeConfig || {}) },
+          loyaltyConfig: { ...base.loyaltyConfig, ...(parsed.loyaltyConfig || {}) },
+          users: Array.isArray(parsed.users) && parsed.users.length ? parsed.users : base.users,
+          products: Array.isArray(parsed.products) && parsed.products.length ? parsed.products : base.products,
+          openOrders: Array.isArray(parsed.openOrders) ? parsed.openOrders : [],
+          closedOrders: Array.isArray(parsed.closedOrders) ? parsed.closedOrders : []
+        };
+      } catch {
+        return cloneDefault();
+      }
+    }
+
+    function setCloudStatus(text, level = 'warn') {
+      const dotClasses = {
+        ok: 'w-2.5 h-2.5 rounded-full bg-emerald-400 status-dot-pulse shrink-0',
+        warn: 'w-2.5 h-2.5 rounded-full bg-amber-400 status-dot-pulse shrink-0',
+        error: 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0'
+      };
+      const headerDotClasses = {
+        ok: 'w-2 h-2 rounded-full bg-emerald-400 status-dot-pulse',
+        warn: 'w-2 h-2 rounded-full bg-amber-400 status-dot-pulse',
+        error: 'w-2 h-2 rounded-full bg-rose-500'
+      };
+      const badgeClasses = {
+        ok: 'inline-flex items-center gap-1.5 text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-bold',
+        warn: 'inline-flex items-center gap-1.5 text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 font-bold',
+        error: 'inline-flex items-center gap-1.5 text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/40 font-bold'
+      };
+
+      document.getElementById('firebase-status-login').textContent = text;
+      document.getElementById('admin-cloud-status').textContent = text;
+      document.getElementById('admin-cloud-status').className =
+        level === 'ok' ? 'text-[11px] font-bold text-emerald-300' : level === 'error' ? 'text-[11px] font-bold text-rose-300' : 'text-[11px] font-bold text-amber-300';
+
+      document.getElementById('login-status-dot').className = dotClasses[level];
+      document.getElementById('admin-status-dot').className = dotClasses[level];
+      document.getElementById('header-status-dot').className = headerDotClasses[level];
+      document.getElementById('fb-badge').className = badgeClasses[level];
+      document.getElementById('header-status-text').textContent = level === 'ok' ? 'FIREBASE ONLINE' : level === 'error' ? 'FIREBASE ERRO' : 'LOCAL';
+    }
+
+    async function persistState(pushCloud = true) {
+      try { localStorage.setItem(ACTIVE_STORAGE_KEY, JSON.stringify(state)); } catch {}
+      if (!pushCloud || applyingRemote || !cloudConnected || !db) return;
+      const tenantId = (state.storeConfig.tenantId || 'comandasmart-7fe44').trim();
+      try {
+        await setDoc(doc(db, 'tenants', tenantId), {
+          ...state,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        setCloudStatus('FIREBASE: CONECTADO', 'ok');
+      } catch (err) {
+        setCloudStatus(`FIREBASE: ERRO (${err.code || 'sync'})`, 'error');
+      }
+    }
+
+    function subscribeTenantCloud(authFailedCode = '') {
+      if (unsubscribeTenant) { unsubscribeTenant(); unsubscribeTenant = null; }
+      if (!db) return;
+      const tenantId = (state.storeConfig.tenantId || 'comandasmart-7fe44').trim();
+      unsubscribeTenant = onSnapshot(doc(db, 'tenants', tenantId), (snap) => {
+        cloudConnected = true;
+        const suffix = authFailedCode ? ` (sem auth: ${authFailedCode})` : '';
+        setCloudStatus(`FIREBASE: CONECTADO${suffix}`, 'ok');
+        if (!snap.exists()) {
+          persistState(true);
+          return;
+        }
+        const remote = snap.data() || {};
+        const base = cloneDefault();
+        applyingRemote = true;
+        state = {
+          ...base,
+          ...remote,
+          storeConfig: {
+            ...base.storeConfig,
+            ...(remote.storeConfig || {}),
+            tenantId
+          },
+          loyaltyConfig: { ...base.loyaltyConfig, ...(remote.loyaltyConfig || {}) },
+          users: Array.isArray(remote.users) && remote.users.length ? remote.users : state.users,
+          products: Array.isArray(remote.products) && remote.products.length ? remote.products : state.products,
+          openOrders: Array.isArray(remote.openOrders) ? remote.openOrders : [],
+          closedOrders: Array.isArray(remote.closedOrders) ? remote.closedOrders : []
+        };
+        try { localStorage.setItem(ACTIVE_STORAGE_KEY, JSON.stringify(state)); } catch {}
+        applyingRemote = false;
+        if (currentUser) {
+          renderAll();
+          if (activeOrderId && !document.getElementById('order-modal').classList.contains('hidden')) {
+            renderModalOrder();
+          }
+        }
+      }, (err) => {
+        cloudConnected = false;
+        const code = err.code || err.message || 'permissao';
+        const authInfo = authFailedCode ? ` | auth: ${authFailedCode}` : '';
+        setCloudStatus(`FIREBASE: ERRO (${code}${authInfo})`, 'error');
+      });
+    }
+
+    async function initFirebase() {
+      if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.appId) {
+        setCloudStatus('LOCAL (configure apiKey e appId do Firebase)', 'warn');
+        return;
+      }
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+        try {
+          await signInAnonymously(auth);
+          cloudConnected = true;
+          setCloudStatus('FIREBASE: CONECTADO', 'ok');
+          subscribeTenantCloud('');
+        } catch (authErr) {
+          const authCode = authErr.code || 'auth-falhou';
+          setCloudStatus(`FIREBASE: TESTANDO SEM AUTH (${authCode})...`, 'warn');
+          subscribeTenantCloud(authCode);
+        }
+      } catch (err) {
+        cloudConnected = false;
+        setCloudStatus(`FIREBASE: ERRO (${err.code || 'init'})`, 'error');
+      }
+    }
+
+    function brl(val) {
+      return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+        ? 'bg-emerald-500 text-slate-950'
+        : 'bg-slate-800 text-white border border-slate-700';
+      el.className = `${colors} pointer-events-auto px-4 py-3 rounded-2xl text-xs font-bold shadow-xl`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function normalizeText(s) {
+      return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function parseVoiceCommand(transcript) {
+      const text = normalizeText(transcript);
+      const ignoredNumbers = new Set([250, 300, 330, 350, 355, 473, 500, 600, 750, 1000, 2000]);
+      let qty = 1;
+      const numMatch = text.match(/\b(\d{1,3})\b/);
+      if (numMatch) {
+        const n = parseInt(numMatch[1], 10);
+        if (n > 0 && n <= 30 && !ignoredNumbers.has(n)) qty = n;
+      } else {
+        const words = { uma: 1, um: 1, duas: 2, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 };
+        for (const [w, n] of Object.entries(words)) {
+          if (new RegExp(`\\b${w}\\b`).test(text)) { qty = n; break; }
+        }
+      }
+
+      const genericWords = new Set(['cerveja', 'refrigerante', 'agua', 'espetinho', 'lata', 'ml', 'de', 'da', 'do', 'um', 'uma', 'com', 'para']);
+      const tokens = text.split(/\s+/).filter(t => t.length >= 3 && !genericWords.has(t) && !/^\d+$/.test(t));
+
+      let best = null;
+      let bestScore = 0;
+      for (const p of state.products) {
+        const pNorm = normalizeText(p.name);
+        let score = 0;
+        if (text.includes(pNorm)) score += 10;
+        for (const t of tokens) {
+          if (pNorm.includes(t)) score += 3;
+        }
+        if (score > bestScore) { bestScore = score; best = p; }
+      }
+
+      if (!best || bestScore < 3) return { matched: false, raw: transcript, qty };
+      return { matched: true, product: best, qty, raw: transcript };
+    }
+
+    function startVoice(onResult, statusEl) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        statusEl.textContent = 'Microfone não suportado neste navegador. Use o lançamento manual.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      rec.interimResults = false;
+      statusEl.textContent = 'Ouvindo pedido... fale o item e a quantidade.';
+      statusEl.classList.remove('hidden');
+      rec.onresult = (e) => {
+        const spoken = e.results[0][0].transcript;
+        statusEl.textContent = `Ouvi: "${spoken}"`;
+        onResult(spoken);
+      };
+      rec.onerror = () => {
+        statusEl.textContent = 'Não foi possível entender a voz. Use os botões ou item manual.';
+      };
+      rec.start();
+    }
+
+    function buildPixPayload(amount) {
+      const key = (state.storeConfig.pixKey || '00000000000').trim();
+      const name = normalizeText(state.storeConfig.pixReceiver || state.storeConfig.name).toUpperCase().slice(0, 25);
+      const city = normalizeText(state.storeConfig.pixCity || 'RECIFE').toUpperCase().slice(0, 15);
+      const val = Number(amount).toFixed(2);
+      return `PIX|CHAVE:${key}|RECEBEDOR:${name}|CIDADE:${city}|VALOR:${val}`;
+    }
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const u = document.getElementById('login-username').value.trim().toLowerCase();
+      const p = document.getElementById('login-pin').value.trim();
+      const found = state.users.find(x => x.username.toLowerCase() === u && x.pin === p);
+      if (!found) return toast('Usuário ou PIN inválido.', 'error');
+      currentUser = found;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      applyRoleVisibility();
+      switchTab('new');
+      renderAll();
+      toast(`Bem-vindo(a), ${found.name}!`, 'success');
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      currentUser = null;
+      draftItems = [];
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-pin').value = '';
+    });
+
+    document.getElementById('btn-sync-now').addEventListener('click', async () => {
+      if (!db) return toast('Firebase não inicializado.', 'info');
+      await persistState(true);
+      toast('Tentativa de sincronização enviada ao Firestore!', 'success');
+    });
+
+    function applyRoleVisibility() {
+      const isMgr = currentUser?.role === 'MANAGER';
+      document.querySelectorAll('[data-role="MANAGER"]').forEach(el => el.classList.toggle('hidden', !isMgr));
+    }
+
+    function switchTab(tab) {
+      if (['ranking', 'loyalty', 'admin'].includes(tab) && currentUser?.role !== 'MANAGER') {
+        toast('Acesso restrito ao gerente.', 'error');
+        tab = 'new';
+      }
+      activeTab = tab;
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = active
+          ? 'tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-emerald-500 text-slate-950 flex items-center gap-1.5'
+          : 'tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 flex items-center gap-1.5';
+      });
+      renderAll();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('btn-go-new').addEventListener('click', () => switchTab('new'));
+
+    function renderAll() {
+      if (!currentUser) return;
+      const storeName = state.storeConfig.name || 'ComandaSmart Pro';
+      document.getElementById('login-store-name').textContent = storeName;
+      document.getElementById('header-store-name').textContent = storeName;
+      document.getElementById('receipt-store-new').textContent = storeName.toUpperCase();
+      document.getElementById('receipt-store-modal').textContent = storeName.toUpperCase();
+      document.getElementById('header-user-info').textContent =
+        `${currentUser.name} • ${currentUser.role === 'MANAGER' ? 'Gerente' : 'Garçom'} • Loja: ${state.storeConfig.tenantId}`;
+
+      const isMgr = currentUser.role === 'MANAGER';
+      const visibleOpen = isMgr ? state.openOrders : state.openOrders.filter(o => o.ownerId === currentUser.id);
+      const visibleClosed = isMgr ? state.closedOrders : state.closedOrders.filter(o => o.ownerId === currentUser.id);
+      const rev = visibleClosed.reduce((s, o) => s + (o.total || 0), 0);
+
+      document.getElementById('kpi-open').textContent = visibleOpen.length;
+      document.getElementById('kpi-closed').textContent = visibleClosed.length;
+      document.getElementById('kpi-revenue').textContent = brl(rev);
+
+      const pendingPixCount = state.openOrders.filter(o => o.status === 'PENDING_PIX').length;
+      const badge = document.getElementById('pix-alert-badge');
+      badge.textContent = pendingPixCount;
+      badge.classList.toggle('hidden', !isMgr || pendingPixCount === 0);
+
+      renderQuickMenus();
+      renderDraft();
+      renderOpenOrders(visibleOpen);
+      if (isMgr) { renderRanking(); renderLoyalty(); renderAdmin(); }
+    }
+
+    function renderQuickMenus() {
+      ['quick-menu-new', 'quick-menu-modal'].forEach(id => {
+        const container = document.getElementById(id);
+        container.innerHTML = '';
+        state.products.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-left transition';
+          btn.innerHTML = `<p class="text-[11px] font-bold truncate">${p.name}</p><p class="text-[10px] text-emerald-400 font-semibold">${brl(p.price)}</p>`;
+          btn.onclick = () => id === 'quick-menu-new' ? addDraftItem(p.name, p.price, 1) : addModalItem(p.name, p.price, 1);
+          container.appendChild(btn);
+        });
+      });
+    }
+
+    function addDraftItem(name, price, qty = 1) {
+      const existing = draftItems.find(i => i.name.toLowerCase() === name.toLowerCase() && Number(i.price) === Number(price));
+      if (existing) existing.qty += qty;
+      else draftItems.push({ id: crypto.randomUUID(), name, price: Number(price), qty });
+      renderDraft();
+    }
+
+    function renderDraft() {
+      const tableVal = document.getElementById('new-table-input').value.trim();
+      const custVal = document.getElementById('new-customer-input').value.trim();
+      document.getElementById('prev-table').textContent = tableVal || '--';
+      document.getElementById('prev-customer').textContent = custVal || '--';
+      document.getElementById('prev-date').textContent = new Date().toLocaleString('pt-BR');
+      document.getElementById('prev-op').textContent = currentUser?.name || '--';
+
+      const conflict = state.openOrders.find(o => o.table.toLowerCase() === tableVal.toLowerCase() && tableVal !== '');
+      const msg = document.getElementById('table-conflict-msg');
+      if (conflict) { msg.textContent = `Mesa ocupada por ${conflict.customer} (${conflict.ownerName}).`; msg.classList.remove('hidden'); }
+      else msg.classList.add('hidden');
+
+      const list = document.getElementById('draft-items-list');
+      if (!draftItems.length) {
+        list.innerHTML = `<p class="text-center text-gray-400 py-6">Nenhum item lançado ainda.</p>`;
+      } else {
+        list.innerHTML = '';
+        draftItems.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 border-b border-dotted border-gray-300 pb-1.5';
+          row.innerHTML = `
+            <div class="min-w-0 flex-1"><p class="font-bold text-gray-900 truncate">${item.name}</p><p class="text-[10px] text-gray-600">${brl(item.price)} un.</p></div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-act="dec" class="w-6 h-6 rounded bg-gray-200 hover:bg-gray-300 text-gray-900 font-bold">-</button>
+              <span class="w-5 text-center font-bold">${item.qty}</span>
+              <button data-act="inc" class="w-6 h-6 rounded bg-emerald-500 text-white font-bold">+</button>
+            </div>`;
+          row.querySelector('[data-act="dec"]').onclick = () => { item.qty -= 1; if (item.qty <= 0) draftItems.splice(idx, 1); renderDraft(); };
+          row.querySelector('[data-act="inc"]').onclick = () => { item.qty += 1; renderDraft(); };
+          list.appendChild(row);
+        });
+      }
+      document.getElementById('prev-count').textContent = draftItems.reduce((s, i) => s + i.qty, 0);
+      document.getElementById('prev-total').textContent = brl(draftItems.reduce((s, i) => s + i.qty * i.price, 0));
+    }
+
+    document.getElementById('new-table-input').addEventListener('input', renderDraft);
+    document.getElementById('new-customer-input').addEventListener('input', renderDraft);
+    document.getElementById('btn-clear-draft').addEventListener('click', () => { draftItems = []; renderDraft(); });
+
+    document.getElementById('btn-add-manual-new').addEventListener('click', () => {
+      const name = document.getElementById('manual-name-new').value.trim();
+      const qty = parseInt(document.getElementById('manual-qty-new').value, 10) || 1;
+      const price = parseFloat(document.getElementById('manual-price-new').value) || 0;
+      if (!name || price <= 0) return toast('Informe nome e valor do item.', 'error');
+      addDraftItem(name, price, qty);
+      document.getElementById('manual-name-new').value = '';
+      document.getElementById('manual-price-new').value = '';
+      document.getElementById('manual-qty-new').value = 1;
+    });
+
+    document.getElementById('btn-voice-new').addEventListener('click', () => {
+      startVoice((spoken) => {
+        const res = parseVoiceCommand(spoken);
+        if (res.matched) { addDraftItem(res.product.name, res.product.price, res.qty); toast(`Adicionado: ${res.qty}x ${res.product.name}`, 'success'); }
+        else { document.getElementById('manual-name-new').value = spoken; toast('Não reconheci no cardápio. Complete manualmente.', 'info'); }
+      }, document.getElementById('voice-status-new'));
+    });
+
+    document.getElementById('btn-open-order').addEventListener('click', async () => {
+      const table = document.getElementById('new-table-input').value.trim();
+      const customer = document.getElementById('new-customer-input').value.trim();
+      if (!table) return toast('Informe o número da mesa.', 'error');
+      if (!customer) return toast('O nome do cliente é obrigatório.', 'error');
+      if (state.openOrders.some(o => o.table.toLowerCase() === table.toLowerCase())) return toast('Esta mesa já está ocupada.', 'error');
+      if (!draftItems.length) return toast('Adicione ao menos 1 item.', 'error');
+
+      state.openOrders.push({
+        id: crypto.randomUUID(), table, customer, ownerId: currentUser.id, ownerName: currentUser.name,
+        items: JSON.parse(JSON.stringify(draftItems)), status: 'OPEN', createdAt: new Date().toISOString()
+      });
+      await persistState(true);
+      draftItems = [];
+      document.getElementById('new-table-input').value = '';
+      document.getElementById('new-customer-input').value = '';
+      toast(`Comanda da Mesa ${table} aberta!`, 'success');
+      switchTab('tables');
+    });
+
+    function renderOpenOrders(list) {
+      const isMgr = currentUser?.role === 'MANAGER';
+      const alertBox = document.getElementById('manager-pix-alert');
+      const pending = state.openOrders.filter(o => o.status === 'PENDING_PIX');
+      if (isMgr && pending.length) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = `<p class="text-xs font-extrabold text-rose-300 mb-2">⚠️ ${pending.length} mesa(s) aguardando confirmação PIX</p>` +
+          pending.map(o => `<div class="flex items-center justify-between text-xs py-1"><span>Mesa <strong>${o.table}</strong> — ${o.customer}</span><button onclick="openOrderModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-bold">Conferir PIX</button></div>`).join('');
+      } else alertBox.classList.add('hidden');
+
+      const grid = document.getElementById('open-orders-grid');
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center text-slate-400 text-sm">Nenhuma mesa aberta no momento.</div>`;
+        return;
+      }
+      grid.innerHTML = '';
+      list.forEach(order => {
+        const total = order.items.reduce((s, i) => s + i.qty * i.price, 0);
+        const isPendingPix = order.status === 'PENDING_PIX';
+        const card = document.createElement('div');
+        card.className = `bg-slate-900 border ${isPendingPix ? 'border-rose-500' : 'border-slate-800'} rounded-3xl p-4 space-y-3`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div><p class="text-base font-extrabold">Mesa ${order.table}</p><p class="text-xs text-slate-400">${order.customer} • ${order.ownerName}</p></div>
+            <span class="text-[10px] px-2 py-1 rounded-full font-bold ${isPendingPix ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${isPendingPix ? 'AGUARDANDO PIX' : 'ABERTA'}</span>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <span class="text-lg font-extrabold text-emerald-400">${brl(total)}</span>
+            <button class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">Acompanhar</button>
+          </div>`;
+        card.querySelector('button').onclick = () => openOrderModal(order.id);
+        grid.appendChild(card);
+      });
+    }
+
+    window.openOrderModal = function(orderId) {
+      activeOrderId = orderId;
+      document.getElementById('modal-pix-section').classList.add('hidden');
+      renderModalOrder();
+      document.getElementById('order-modal').classList.remove('hidden');
+    };
+
+    function getActiveOrder() { return state.openOrders.find(o => o.id === activeOrderId); }
+
+    async function addModalItem(name, price, qty = 1) {
+      const order = getActiveOrder();
+      if (!order) return;
+      const existing = order.items.find(i => i.name.toLowerCase() === name.toLowerCase() && Number(i.price) === Number(price));
+      if (existing) existing.qty += qty;
+      else order.items.push({ id: crypto.randomUUID(), name, price: Number(price), qty });
+      await persistState(true);
+      renderModalOrder();
+      renderAll();
+    }
+
+    function renderModalOrder() {
+      const order = getActiveOrder();
+      if (!order) return;
+      const isMgr = currentUser?.role === 'MANAGER';
+      document.getElementById('modal-order-title').textContent = `Mesa ${order.table} — ${order.customer}`;
+      document.getElementById('modal-order-meta').textContent = `Operador: ${order.ownerName}`;
+
+      const list = document.getElementById('modal-items-list');
+      list.innerHTML = '';
+      order.items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 border-b border-dotted border-gray-300 pb-1.5';
+        row.innerHTML = `
+          <div class="min-w-0 flex-1"><p class="font-bold text-gray-900 truncate">${item.name}</p><p class="text-[10px] text-gray-600">${brl(item.price)} un.</p></div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${isMgr ? `<button data-act="dec" class="w-6 h-6 rounded bg-rose-500 text-white font-bold">-</button>` : ''}
+            <span class="w-5 text-center font-bold">${item.qty}</span>
+            <button data-act="inc" class="w-6 h-6 rounded bg-emerald-500 text-white font-bold">+</button>
+          </div>`;
+        if (isMgr) {
+          row.querySelector('[data-act="dec"]').onclick = async () => {
+            item.qty -= 1; if (item.qty <= 0) order.items.splice(idx, 1);
+            await persistState(true); renderModalOrder(); renderAll();
+          };
+        }
+        row.querySelector('[data-act="inc"]').onclick = async () => {
+          item.qty += 1; await persistState(true); renderModalOrder(); renderAll();
+        };
+        list.appendChild(row);
+      });
+
+      document.getElementById('modal-total').textContent = brl(order.items.reduce((s, i) => s + i.qty * i.price, 0));
+      document.getElementById('modal-manager-confirm-pix').classList.toggle('hidden', !(isMgr && order.status === 'PENDING_PIX'));
+    }
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      document.getElementById('order-modal').classList.add('hidden');
+      activeOrderId = null;
+    });
+
+    document.getElementById('btn-add-manual-modal').addEventListener('click', async () => {
+      const name = document.getElementById('manual-name-modal').value.trim();
+      const qty = parseInt(document.getElementById('manual-qty-modal').value, 10) || 1;
+      const price = parseFloat(document.getElementById('manual-price-modal').value) || 0;
+      if (!name || price <= 0) return toast('Informe nome e valor do item.', 'error');
+      await addModalItem(name, price, qty);
+      document.getElementById('manual-name-modal').value = '';
+      document.getElementById('manual-price-modal').value = '';
+      document.getElementById('manual-qty-modal').value = 1;
+    });
+
+    document.getElementById('btn-voice-modal').addEventListener('click', () => {
+      startVoice(async (spoken) => {
+        const res = parseVoiceCommand(spoken);
+        if (res.matched) { await addModalItem(res.product.name, res.product.price, res.qty); toast(`Adicionado: ${res.qty}x ${res.product.name}`, 'success'); }
+        else { document.getElementById('manual-name-modal').value = spoken; toast('Não reconheci no cardápio. Complete manualmente.', 'info'); }
+      }, document.getElementById('voice-status-modal'));
+    });
+
+    async function closeOrder(method) {
+      const idx = state.openOrders.findIndex(o => o.id === activeOrderId);
+      if (idx === -1) return;
+      const order = state.openOrders[idx];
+      const total = order.items.reduce((s, i) => s + i.qty * i.price, 0);
+      state.closedOrders.push({ ...order, total, paymentMethod: method, closedAt: new Date().toISOString() });
+      state.openOrders.splice(idx, 1);
+      await persistState(true);
+      document.getElementById('order-modal').classList.add('hidden');
+      toast(`Mesa ${order.table} fechada (${method})!`, 'success');
+      renderAll();
+    }
+
+    document.getElementById('btn-pay-cash').addEventListener('click', () => closeOrder('DINHEIRO'));
+    document.getElementById('btn-pay-card').addEventListener('click', () => closeOrder('CARTÃO'));
+    document.getElementById('btn-pay-pix').addEventListener('click', () => {
+      const order = getActiveOrder();
+      if (!order) return;
+      const total = order.items.reduce((s, i) => s + i.qty * i.price, 0);
+      const payload = buildPixPayload(total);
+      document.getElementById('modal-pix-amount').textContent = brl(total);
+      document.getElementById('modal-pix-code').value = payload;
+      document.getElementById('modal-pix-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payload)}`;
+      document.getElementById('modal-pix-section').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-copy-pix').addEventListener('click', () => {
+      const inp = document.getElementById('modal-pix-code');
+      inp.select();
+      document.execCommand('copy');
+      toast('Código PIX copiado!', 'success');
+    });
+
+    document.getElementById('btn-send-pix-approval').addEventListener('click', async () => {
+      const order = getActiveOrder();
+      if (!order) return;
+      order.status = 'PENDING_PIX';
+      await persistState(true);
+      document.getElementById('order-modal').classList.add('hidden');
+      toast('Mesa enviada para confirmação PIX do gerente!', 'info');
+      renderAll();
+    });
+
+    document.getElementById('btn-confirm-pix-received').addEventListener('click', () => closeOrder('PIX'));
+
+    function renderRanking() {
+      const totals = {};
+      state.users.forEach(u => totals[u.id] = { name: u.name, revenue: 0, count: 0 });
+      state.closedOrders.forEach(o => {
+        if (!totals[o.ownerId]) totals[o.ownerId] = { name: o.ownerName, revenue: 0, count: 0 };
+        totals[o.ownerId].revenue += o.total || 0;
+        totals[o.ownerId].count += 1;
+      });
+      const sorted = Object.values(totals).sort((a, b) => b.revenue - a.revenue);
+      const medals = ['🥇 Ouro', '🥈 Prata', '🥉 Bronze'];
+      document.getElementById('ranking-list').innerHTML = sorted.map((r, i) => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-950 border border-slate-800">
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-slate-800">${medals[i] || `${i + 1}º`}</span>
+            <div><p class="text-sm font-bold">${r.name}</p><p class="text-[11px] text-slate-400">${r.count} comanda(s)</p></div>
+          </div>
+          <p class="text-sm font-extrabold text-emerald-400">${brl(r.revenue)}</p>
+        </div>`).join('');
+    }
+
+    function renderLoyalty() {
+      const lc = state.loyaltyConfig;
+      document.getElementById('loyalty-rules-summary').textContent =
+        `Meta mensal: ${lc.monthlyVisits} visitas (${lc.monthlyReward}) • Meta anual: ${lc.yearlyVisits} visitas (${lc.yearlyReward})`;
+      const map = {};
+      state.closedOrders.forEach(o => { const k = (o.customer || '').trim(); if (k) map[k] = (map[k] || 0) + 1; });
+      const entries = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      const box = document.getElementById('loyalty-list');
+      if (!entries.length) { box.innerHTML = `<p class="text-xs text-slate-400">Nenhuma visita finalizada ainda.</p>`; return; }
+      box.innerHTML = entries.map(([name, visits]) => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-950 border border-slate-800">
+          <div><p class="text-sm font-bold">${name}</p><p class="text-[11px] text-slate-400">${visits} visita(s)</p></div>
+          <div class="flex gap-1.5 text-[10px] font-bold">
+            ${visits >= lc.monthlyVisits ? `<span class="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300">🎁 ${lc.monthlyReward}</span>` : ''}
+            ${visits >= lc.yearlyVisits ? `<span class="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300">🏆 ${lc.yearlyReward}</span>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    function renderAdmin() {
+      document.getElementById('admin-store-name').value = state.storeConfig.name;
+      document.getElementById('admin-tenant-id').value = state.storeConfig.tenantId;
+      document.getElementById('admin-pix-key').value = state.storeConfig.pixKey;
+      document.getElementById('admin-pix-receiver').value = state.storeConfig.pixReceiver;
+      document.getElementById('admin-pix-city').value = state.storeConfig.pixCity;
+
+      document.getElementById('admin-loyalty-month-visits').value = state.loyaltyConfig.monthlyVisits;
+      document.getElementById('admin-loyalty-month-reward').value = state.loyaltyConfig.monthlyReward;
+      document.getElementById('admin-loyalty-year-visits').value = state.loyaltyConfig.yearlyVisits;
+      document.getElementById('admin-loyalty-year-reward').value = state.loyaltyConfig.yearlyReward;
+
+      const uList = document.getElementById('admin-users-list');
+      uList.innerHTML = '';
+      state.users.forEach(u => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs';
+        div.innerHTML = `<span><strong>${u.name}</strong> (${u.username}) • ${u.role === 'MANAGER' ? 'Gerente' : 'Garçom'}</span>`;
+        if (u.id !== 'u1') {
+          const del = document.createElement('button');
+          del.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold';
+          del.textContent = 'Remover';
+          del.onclick = async () => { state.users = state.users.filter(x => x.id !== u.id); await persistState(true); renderAdmin(); };
+          div.appendChild(del);
+        }
+        uList.appendChild(div);
+      });
+
+      const pList = document.getElementById('admin-products-list');
+      pList.innerHTML = '';
+      state.products.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs';
+        div.innerHTML = `<span><strong>${p.name}</strong> — ${brl(p.price)}</span>
+          <div class="flex gap-1.5">
+            <button data-act="edit" class="px-2 py-1 rounded bg-sky-500/20 text-sky-300 font-bold">Editar</button>
+            <button data-act="del" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Excluir</button>
+          </div>`;
+        div.querySelector('[data-act="edit"]').onclick = () => {
+          editingProductId = p.id;
+          document.getElementById('prod-name-input').value = p.name;
+          document.getElementById('prod-price-input').value = p.price;
+        };
+        div.querySelector('[data-act="del"]').onclick = async () => {
+          state.products = state.products.filter(x => x.id !== p.id);
+          await persistState(true); renderAll();
+        };
+        pList.appendChild(div);
+      });
+    }
+
+    document.getElementById('btn-save-store').addEventListener('click', async () => {
+      state.storeConfig.name = document.getElementById('admin-store-name').value.trim() || 'ComandaSmart Pro';
+      state.storeConfig.tenantId = (document.getElementById('admin-tenant-id').value.trim() || 'comandasmart-7fe44')
+        .toLowerCase().replace(/[^a-z0-9-_]/g, '');
+      state.storeConfig.pixKey = document.getElementById('admin-pix-key').value.trim();
+      state.storeConfig.pixReceiver = document.getElementById('admin-pix-receiver').value.trim();
+      state.storeConfig.pixCity = document.getElementById('admin-pix-city').value.trim();
+      await persistState(true);
+      subscribeTenantCloud();
+      renderAll();
+      toast('Loja e PIX salvos!', 'success');
+    });
+
+    document.getElementById('btn-save-loyalty').addEventListener('click', async () => {
+      state.loyaltyConfig.monthlyVisits = parseInt(document.getElementById('admin-loyalty-month-visits').value, 10) || 4;
+      state.loyaltyConfig.monthlyReward = document.getElementById('admin-loyalty-month-reward').value.trim() || 'Brinde Mensal';
+      state.loyaltyConfig.yearlyVisits = parseInt(document.getElementById('admin-loyalty-year-visits').value, 10) || 12;
+      state.loyaltyConfig.yearlyReward = document.getElementById('admin-loyalty-year-reward').value.trim() || 'Brinde Anual';
+      await persistState(true); renderAll();
+      toast('Regras de fidelidade salvas!', 'success');
+    });
+
+    document.getElementById('btn-add-user').addEventListener('click', async () => {
+      const name = document.getElementById('user-name-input').value.trim();
+      const username = document.getElementById('user-login-input').value.trim().toLowerCase();
+      const pin = document.getElementById('user-pin-input').value.trim();
+      const role = document.getElementById('user-role-input').value;
+      if (!name || !username || !pin) return toast('Preencha nome, usuário e PIN.', 'error');
+      state.users.push({ id: crypto.randomUUID(), name, username, pin, role });
+      document.getElementById('user-name-input').value = '';
+      document.getElementById('user-login-input').value = '';
+      document.getElementById('user-pin-input').value = '';
+      await persistState(true); renderAdmin();
+      toast('Funcionário cadastrado!', 'success');
+    });
+
+    document.getElementById('btn-add-product').addEventListener('click', async () => {
+      const name = document.getElementById('prod-name-input').value.trim();
+      const price = parseFloat(document.getElementById('prod-price-input').value) || 0;
+      if (!name || price <= 0) return toast('Informe nome e preço válido.', 'error');
+      if (editingProductId) {
+        const prod = state.products.find(x => x.id === editingProductId);
+        if (prod) { prod.name = name; prod.price = price; }
+        editingProductId = null;
+      } else state.products.push({ id: crypto.randomUUID(), name, price });
+      document.getElementById('prod-name-input').value = '';
+      document.getElementById('prod-price-input').value = '';
+      await persistState(true); renderAll();
+      toast('Cardápio atualizado!', 'success');
+    });
+
+    if (URL_TENANT_PARAM) {
+      const b = document.getElementById('login-tenant-badge');
+      b.textContent = `Loja: ${URL_TENANT_PARAM}`;
+      b.classList.remove('hidden');
+    }
+    document.getElementById('login-store-name').textContent = state.storeConfig.name;
+    initFirebase();
+  </script>
+</body>
+</html>
