@@ -123,6 +123,7 @@
         </button>
         <button data-tab="ranking" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">🏆 Ranking</button>
         <button data-tab="loyalty" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">🎁 Fidelidade</button>
+        <button data-tab="history" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">📜 Histórico</button>
         <button data-tab="admin" data-role="MANAGER" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">⚙️ Admin</button>
       </nav>
     </header>
@@ -236,6 +237,23 @@
           <h2 class="text-lg font-bold">Fidelidade de Clientes</h2>
           <p id="loyalty-rules-summary" class="text-xs text-emerald-400 mb-4"></p>
           <div id="loyalty-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ABA 4.5: HISTÓRICO DE VENDAS -->
+      <section id="view-history" class="tab-view hidden space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 class="text-lg font-bold">Histórico de Vendas</h2>
+              <p id="history-summary" class="text-xs text-slate-400">Todas as comandas finalizadas</p>
+            </div>
+            <button id="btn-open-clear-history" type="button"
+              class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold transition">
+              🗑️ Limpar Histórico
+            </button>
+          </div>
+          <div id="history-list" class="space-y-2.5"></div>
         </div>
       </section>
 
@@ -384,6 +402,25 @@
       <div id="modal-manager-confirm-pix" class="hidden pt-1">
         <button id="btn-confirm-pix-received" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm">
           Confirmar Recebimento PIX & Liberar Mesa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO PARA LIMPAR HISTÓRICO -->
+  <div id="clear-history-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-rose-500/40 rounded-3xl p-5 space-y-4 text-center">
+      <div class="text-3xl">⚠️</div>
+      <h3 class="text-base font-extrabold text-white">Limpar histórico de vendas?</h3>
+      <p class="text-xs text-slate-400">
+        Todas as comandas fechadas serão apagadas deste estabelecimento (e sincronizadas com a nuvem). Essa ação não pode ser desfeita.
+      </p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-cancel-clear-history" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+          Cancelar
+        </button>
+        <button id="btn-confirm-clear-history" type="button" class="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-extrabold text-white">
+          Sim, Limpar Tudo
         </button>
       </div>
     </div>
@@ -711,7 +748,7 @@
     }
 
     function switchTab(tab) {
-      if (['ranking', 'loyalty', 'admin'].includes(tab) && currentUser?.role !== 'MANAGER') {
+      if (['ranking', 'loyalty', 'history', 'admin'].includes(tab) && currentUser?.role !== 'MANAGER') {
         toast('Acesso restrito ao gerente.', 'error');
         tab = 'new';
       }
@@ -757,7 +794,7 @@
       renderQuickMenus();
       renderDraft();
       renderOpenOrders(visibleOpen);
-      if (isMgr) { renderRanking(); renderLoyalty(); renderAdmin(); }
+      if (isMgr) { renderRanking(); renderLoyalty(); renderHistory(); renderAdmin(); }
     }
 
     function renderQuickMenus() {
@@ -1059,6 +1096,59 @@
           </div>
         </div>`).join('');
     }
+
+    function renderHistory() {
+      const orders = [...state.closedOrders].sort((a, b) => new Date(b.closedAt || 0) - new Date(a.closedAt || 0));
+      const totalRev = orders.reduce((s, o) => s + (o.total || 0), 0);
+      document.getElementById('history-summary').textContent =
+        `${orders.length} comanda(s) fechada(s) • Total: ${brl(totalRev)}`;
+
+      const btnClear = document.getElementById('btn-open-clear-history');
+      btnClear.classList.toggle('opacity-50', orders.length === 0);
+      btnClear.disabled = orders.length === 0;
+
+      const list = document.getElementById('history-list');
+      if (!orders.length) {
+        list.innerHTML = `<div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma venda registrada no histórico ainda.</div>`;
+        return;
+      }
+
+      list.innerHTML = orders.map(o => {
+        const dt = o.closedAt ? new Date(o.closedAt).toLocaleString('pt-BR') : '--';
+        const itemsText = Array.isArray(o.items) ? o.items.map(i => `${i.qty}x ${i.name}`).join(', ') : '';
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-white truncate">Mesa ${o.table} — ${o.customer || 'Cliente'}</p>
+                <p class="text-[11px] text-slate-400">Op: ${o.ownerName || '--'} • ${dt}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-extrabold text-emerald-400">${brl(o.total)}</p>
+                <span class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 font-bold">${o.paymentMethod || 'OUTRO'}</span>
+              </div>
+            </div>
+            ${itemsText ? `<p class="text-[11px] text-slate-400 border-t border-slate-800 pt-1.5 truncate">${itemsText}</p>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    document.getElementById('btn-open-clear-history').addEventListener('click', () => {
+      if (!state.closedOrders.length) return;
+      document.getElementById('clear-history-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-cancel-clear-history').addEventListener('click', () => {
+      document.getElementById('clear-history-modal').classList.add('hidden');
+    });
+
+    document.getElementById('btn-confirm-clear-history').addEventListener('click', async () => {
+      state.closedOrders = [];
+      await persistState(true);
+      document.getElementById('clear-history-modal').classList.add('hidden');
+      renderAll();
+      toast('Histórico de vendas limpo com sucesso!', 'success');
+    });
 
     function renderAdmin() {
       document.getElementById('admin-store-name').value = state.storeConfig.name;
